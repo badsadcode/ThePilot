@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>The Pilot</title>
+  <meta name="description" content="A wilderness bush-flying sandbox. Battered plane, remote strips, questionable landings." />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="instruments panelish">
+      <div class="inst"><span class="lbl">AIRSPEED</span><span id="ias" class="big">0</span><span class="unit">kn</span></div>
+      <div class="inst"><span class="lbl">ALTITUDE</span><span id="alt" class="big">0</span><span class="unit">ft</span></div>
+      <div class="inst"><span class="lbl">ABOVE GND</span><span id="agl" class="big">0</span><span class="unit">ft</span></div>
+      <div class="inst"><span class="lbl">VERT SPD</span><span id="vs" class="big">0</span><span class="unit">fpm</span></div>
+      <div class="inst"><span class="lbl">HEADING</span><span id="hdg" class="big">000</span><span class="unit">°</span></div>
+      <div class="nav" id="nav">
+        <div class="navArrow" id="navArrow">▲</div>
+        <div><div id="navName" class="navName">—</div><div id="navDist" class="navDist"></div></div>
+      </div>
+    </div>
+
+    <div class="status panelish">
+      <div class="row"><span class="lbl">THROTTLE</span><div class="bar"><div id="thrBar"></div></div><span id="thrTxt">0%</span></div>
+      <div class="row"><span class="lbl">FUEL</span><div class="bar"><div id="fuelBar"></div></div><span id="fuelTxt">0 L</span></div>
+      <div class="row"><span class="lbl">ENGINE</span><div class="bar"><div id="engBar"></div></div><span id="engTxt"></span></div>
+      <div class="row"><span class="lbl">GEAR</span><div class="bar"><div id="gearBar"></div></div><span id="gearTxt"></span></div>
+      <div class="row"><span class="lbl">AIRFRAME</span><div class="bar"><div id="afBar"></div></div><span id="afTxt"></span></div>
+      <div class="row small"><span id="flapsTxt">FLAPS 0</span><span id="massTxt"></span><span id="assistTxt"></span><span id="windTxt"></span></div>
+    </div>
+
+    <div class="topright panelish">
+      <div class="clockRow"><span id="day">Day 1</span><span id="clock" class="big">07:30</span></div>
+      <div id="money" class="money">$0</div>
+      <div id="jobsList" class="jobsList"></div>
+    </div>
+
+    <canvas id="minimap" width="200" height="200"></canvas>
+
+    <div id="warn"></div>
+    <div id="prompt"></div>
+    <div id="toasts"></div>
+  </div>
+
+  <div id="panel" class="modal hidden"><div class="card" id="panelBody"></div></div>
+  <div id="pause" class="modal hidden"><div class="card" id="pauseBody"></div></div>
+  <div id="crash" class="modal hidden"><div class="card" id="crashBody"></div></div>
+  <div id="bigmap" class="modal hidden"><canvas id="bigmapCanvas" width="720" height="720"></canvas></div>
+
+  <div id="start" class="modal">
+    <div class="card start">
+      <h1>The Pilot</h1>
+      <p class="tag">A battered little plane. A valley full of people who need things. Questionable airstrips.</p>
+      <div id="startControls" class="controls"></div>
+      <p class="hint">Tip: shadows are your best friend when landing. Flaps help you land slow. Land uphill on slopes.</p>
+      <button id="startBtn" class="primary">Start engine</button>
+      <p id="loadNote" class="hint"></p>
+      <p class="credit">Bad Ideas Works</p>
+    </div>
+  </div>
+
+  <div id="loading">Carving out a valley…</div>
+  <div id="error" class="hidden"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
