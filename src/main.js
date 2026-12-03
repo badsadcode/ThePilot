@@ -19,6 +19,8 @@ import { Input, KEYS_HELP } from './input.js';
 import { Hud } from './hud.js';
 import { Audio } from './audio.js';
 import { fbm, makeRng } from './noise.js';
+import { Dog, DOG_WEIGHT } from './dog.js';
+import { Campfire } from './campfire.js';
 
 const TIME_SCALE = 30; // game seconds per real second (a day lasts 48 real minutes)
 const PHYSICS_DT = 1 / 240;
@@ -57,11 +59,20 @@ plane.root.add(landingLight, landingLight.target);
 
 const career = new Career(STRIPS);
 const hadSave = career.load(fm);
+
+// The co-pilot. Loads in the background; the game works fine without him (but why would you).
+const dog = new Dog(scene, plane.root);
+dog.name = career.dogName;
+const campfire = new Campfire(scene);
+dog.load('assets/dog.glb').then(() => {
+  if (state !== 'start') dog.react('greet');
+}).catch((err) => console.warn('The dog ran off:', err));
 const rig = new CameraRig(camera);
 const input = new Input();
 input.attachCanvas(canvas);
 const hud = new Hud(world, career);
 const audio = new Audio();
+dog.onBark = (n) => audio.bark(n);
 
 let state = 'start';
 let wind = new THREE.Vector3();
@@ -71,9 +82,11 @@ let simTime = 0;
 let wasOnGround = true;
 let departedFrom = null;
 let currentStrip = null;
+let waitingToastShown = false;
 const events = [];
 
 function spawnAtStrip(id) {
+  if (dog.ready && dog.mode !== 'seat') dog._sit(); // the co-pilot comes along
   const s = career.byId[id] ?? career.byId.home;
   const p = world.stripPoint(s, -s.length / 2 + 25, 0);
   fm.placeOnGround(world.terrain, p.x, p.z, s.heading);
@@ -99,6 +112,7 @@ $('startBtn').addEventListener('click', () => {
   hud.show(true);
   state = 'flying';
   hud.toast(`Welcome to ${career.byId[career.lastStrip].name}. Press J for jobs.`, 'good', 5000);
+  dog.react('greet');
 });
 
 // --- Wind ---------------------------------------------------------------------
@@ -145,7 +159,10 @@ function openServices() {
   $('panel').classList.remove('hidden');
 }
 
-const fmtHours = (h) => `${Math.floor(h)}h${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const fmtHours = (h) => {
+  const mins = Math.round(h * 60);
+  return `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}`;
+};
 
 function jobCard(j, action) {
   const dest = career.byId[j.to];
@@ -201,7 +218,7 @@ function renderServices(strip, receipts = []) {
     html += `<button data-act="kit" ${career.kits >= 3 ? 'disabled' : ''}>Buy repair kit ($120) · have ${career.kits}</button></div>`;
   }
   html += `<h3>Rest</h3><div class="btnRow">
-    <button data-act="camp">Camp here until 06:00</button>
+    <button data-act="camp">Camp here until 06:00 (${fmtHours(career.sleepHours())})</button>
     <button data-act="field" ${career.kits <= 0 ? 'disabled' : ''}>Field repair (kit ${career.kits})</button>
   </div>`;
   html += `<h3>Logbook</h3><div class="logList">${career.log.slice(0, 12).map((l) => `<div>Day ${l.day} ${l.time} · ${l.text}</div>`).join('')}</div>`;
@@ -216,7 +233,7 @@ function renderCamp() {
   body.innerHTML = `<h2>Middle of nowhere</h2>
     <p class="muted">No strip, no people, just you, the plane and an alarming number of mosquitoes.</p>
     <h3>Rest</h3><div class="btnRow">
-      <button data-act="camp">Pitch a tent under the wing until 06:00</button>
+      <button data-act="camp">Pitch a tent under the wing until 06:00 (${fmtHours(career.sleepHours())})</button>
       <button data-act="field" ${career.kits <= 0 ? 'disabled' : ''}>Field repair (kit ${career.kits})</button>
     </div>
     <div class="btnRow" style="margin-top:16px;justify-content:flex-end"><button class="primary" data-act="close">Back to the plane</button></div>`;
@@ -252,21 +269,57 @@ $('panelBody').addEventListener('click', (e) => {
       err = career.fieldRepair(fm);
       if (!err) hud.toast('Duct tape applied. Confidence restored (mostly).', 'good');
       break;
-    case 'camp': {
-      const hrs = career.camp(strip ? `at ${strip.name}` : 'in the wilderness');
-      hud.toast(`Slept ${fmtHours(hrs)}. Good morning!`, 'good', 4000);
-      break;
-    }
+    case 'camp':
+      startCamp(strip ? `at ${strip.name}` : 'in the wilderness');
+      return;
     case 'close':
       closeModal('panel');
       return;
   }
   if (err) hud.toast(err, 'warn');
-  fm.payload = career.payload;
+  fm.payload = career.payload + DOG_WEIGHT;
   if (strip) renderServices(strip);
   else renderCamp();
   career.save(fm);
 });
+
+// --- Camping: a short night-time scene by the fire -----------------------------
+
+const CAMP_SECONDS = 8;
+let camp = null;
+
+function startCamp(where) {
+  $('panel').classList.add('hidden');
+  state = 'camping';
+  const hours = career.sleepHours();
+  career.camp(where);
+  const firePos = new THREE.Vector3(4.5, 0, 3).applyMatrix4(plane.root.matrixWorld);
+  firePos.y = world.terrain.heightAt(firePos.x, firePos.z);
+  campfire.show(firePos);
+  dog.startCamp(firePos, world.terrain);
+  camp = { t: 0, hours, firePos };
+  hud.setPrompt(`Zzz… ${dog.name} is snoring by the fire.`);
+}
+
+function updateCamp(dt) {
+  const step = Math.min(dt, CAMP_SECONDS - camp.t);
+  camp.t += step;
+  career.advance((camp.hours * step) / CAMP_SECONDS);
+  // Slow cinematic orbit around the fire.
+  const a = camp.t * 0.12;
+  camera.position.set(camp.firePos.x + Math.cos(a) * 14, camp.firePos.y + 5, camp.firePos.z + Math.sin(a) * 14);
+  camera.lookAt(camp.firePos.x, camp.firePos.y + 1, camp.firePos.z);
+  if (camp.t >= CAMP_SECONDS) {
+    campfire.hide();
+    dog.endCamp();
+    hud.setPrompt('');
+    hud.toast(`Slept ${fmtHours(camp.hours)}. Good morning! ${dog.name} is ready for work. Allegedly.`, 'good', 4500);
+    camp = null;
+    rig._initialised = false;
+    state = 'flying';
+    career.save(fm);
+  }
+}
 
 function openPause() {
   state = 'paused';
@@ -277,6 +330,7 @@ function openPause() {
       <button data-act="assist">Flight assist: ${fm.assist ? 'ON' : 'OFF'}</button>
       <button data-act="invert">Pitch keys: ${input.invertPitch ? 'inverted' : 'normal'}</button>
       <button data-act="mute">Sound: ${audio.muted ? 'off' : 'on'}</button>
+      <button data-act="dogname">Rename co-pilot (${dog.name})</button>
     </div>
     <div class="btnRow" style="margin-top:10px">
       <button data-act="tow">Tow me back to ${career.byId[career.lastStrip].name} ($100)</button>
@@ -293,17 +347,28 @@ $('pauseBody').addEventListener('click', (e) => {
   if (act === 'assist') fm.assist = !fm.assist;
   if (act === 'invert') input.invertPitch = !input.invertPitch;
   if (act === 'mute') audio.toggleMute();
+  if (act === 'dogname') {
+    const name = prompt('What is your co-pilot called?', dog.name)?.trim();
+    if (name) {
+      const old = dog.name;
+      dog.name = career.dogName = name.slice(0, 24);
+      career.addLog(`${old} is now called ${dog.name}. He does not care.`);
+      audio.bark(1);
+    }
+  }
   if (act === 'tow') {
     career.money -= 100;
     career.advance(2);
     career.addLog(`Got towed back to ${career.byId[career.lastStrip].name}. Embarrassing.`);
     spawnAtStrip(career.lastStrip);
+    dog.react('greet');
     return closeModal('pause');
   }
   if (act === 'wipe') {
     if (!confirm('Wipe your save and start over?')) return;
     Career.wipeSave();
     career.reset();
+    dog.name = career.dogName;
     fm.fuel = SPEC.maxFuel * 0.6;
     fm.health = { engine: 100, gear: 100, airframe: 100 };
     fm.payload = 0;
@@ -327,6 +392,7 @@ function onCrash(reason) {
     <p>${reason.charAt(0).toUpperCase() + reason.slice(1)}</p>
     <p class="muted">Search &amp; rescue hauled you and what's left of the plane back to Mosquito Creek.
     Recovery fee <b>$${fee}</b>.${lost ? ` ${lost} job${lost > 1 ? 's' : ''} lost.` : ''} The mechanic patched it up enough to fly. Barely.</p>
+    <p class="muted">${dog.name} is fine. ${dog.name} is always fine.</p>
     <div class="btnRow" style="margin-top:14px"><button class="primary" id="crashOk">Back to the hangar</button></div>`;
   $('crash').classList.remove('hidden');
   $('crashOk').onclick = () => {
@@ -336,6 +402,7 @@ function onCrash(reason) {
     career.advance(6);
     spawnAtStrip('home');
     state = 'flying';
+    dog.react('greet');
     career.save(fm);
   };
   career.save(fm);
@@ -351,7 +418,14 @@ function handleEvents() {
         const fpm = Math.round(ev.verticalSpeed * 196.85);
         hud.toast(`${'★'.repeat(g.stars)}${'☆'.repeat(3 - g.stars)} ${g.label} · ${fpm} fpm`, g.stars >= 2 ? 'good' : g.stars === 1 ? '' : 'warn');
         career.noteLanding(ev.verticalSpeed);
-        if (g.stars === 3) career.stats.butter += 1;
+        if (g.stars === 3) {
+          career.stats.butter += 1;
+          dog.react('butter');
+          hud.toast(`${dog.name} howls with approval.`, 'good');
+        } else if (g.stars === 0) {
+          dog.react('hard');
+          if (Math.random() < 0.5) hud.toast(`${dog.name} gives you a look.`, 'warn');
+        }
         audio.thump(Math.min(1, ev.verticalSpeed / 4));
         break;
       }
@@ -438,13 +512,26 @@ function frame(now) {
       gameHoursPerSecond: TIME_SCALE / 3600,
       treeHit: (p) => world.treeHit(p),
     };
-    fm.payload = career.payload;
+    fm.payload = career.payload + DOG_WEIGHT;
+    // Nobody leaves without the co-pilot.
+    const wantedThrottle = fm.throttle;
+    if (!dog.aboard) {
+      ctl.brake = 1;
+      fm.throttle = 0;
+      if (wantedThrottle > 0.05 && !waitingToastShown) {
+        hud.toast(`Waiting for ${dog.name} to get in…`, '', 2000);
+        waitingToastShown = true;
+      }
+    } else {
+      waitingToastShown = false;
+    }
     accumulator += dt;
     while (accumulator >= PHYSICS_DT) {
       fm.step(PHYSICS_DT, ctl, env, events);
       accumulator -= PHYSICS_DT;
       simTime += PHYSICS_DT;
     }
+    fm.throttle = wantedThrottle;
     career.advance((dt * TIME_SCALE) / 3600);
 
     // Off the edge of the map?
@@ -492,10 +579,23 @@ function frame(now) {
     }
   }
 
+  if (state === 'camping') updateCamp(dt);
+
+  // The dog lives his life in every state except the title screen.
+  if (state !== 'start') {
+    dog.update(dt, {
+      fm,
+      terrain: world.terrain,
+      parked: fm.onGround && fm.telemetry.groundSpeed < 0.3 && !fm.crashed,
+      wantsToGo: fm.throttle > 0.05,
+    });
+  }
+  campfire.update(dt);
+
   // Visuals (run in every state so the scene stays alive behind menus).
   plane.cockpitView = rig.mode === 'cockpit';
   plane.update(fm, state === 'flying' ? dt : 0);
-  rig.update(dt, fm, input.mouse);
+  if (state !== 'camping') rig.update(dt, fm, input.mouse);
   // Keep the camera out of the ground.
   const camGround = world.terrain.heightAt(camera.position.x, camera.position.z);
   if (camera.position.y < camGround + 1.2 && rig.mode !== 'cockpit') camera.position.y = camGround + 1.2;
@@ -518,7 +618,7 @@ window.addEventListener('resize', () => {
 
 // Debug handle for the console (and for automated screenshots).
 window.thePilot = {
-  fm, career, world, camera, rig, spawnAtStrip,
+  fm, career, world, camera, rig, spawnAtStrip, dog,
   get state() { return state; },
   set state(v) { state = v; },
   /** Run the physics for `seconds` with fixed controls, no rendering. */

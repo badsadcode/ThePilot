@@ -63,7 +63,9 @@ export class Career {
     this.stats = { deliveries: 0, flights: 0, earned: 0, crashes: 0, butter: 0 };
     this.log = [];
     this.nextId = 1;
+    this.dogName = 'Rivet';
     this.addLog('Bought a battered taildragger with all my savings. It mostly flies.');
+    this.addLog('The plane came with a dog. Nobody can explain this.');
   }
 
   get totalHours() {
@@ -81,6 +83,7 @@ export class Career {
     while (this.hour >= 24) {
       this.hour -= 24;
       this.day += 1;
+      this.addLog(`${this.dogName} named Employee of the Month. Again.`);
     }
   }
 
@@ -245,13 +248,15 @@ export class Career {
     return null;
   }
 
-  /** Sleep under the wing until 06:00. */
+  /** Hours until 06:00 tomorrow (or today, if it's the small hours). */
+  sleepHours() {
+    return this.hour < 4 ? 6 - this.hour : 30 - this.hour;
+  }
+
+  /** Bookkeeping for a night under the wing. The clock is advanced by the caller. */
   camp(where) {
-    const sleep = this.hour < 4 ? 6 - this.hour : 30 - this.hour;
-    this.advance(sleep);
     for (const j of this.jobs) if (j.kind === 'passenger') j.campedOut = true;
-    this.addLog(`Camped overnight ${where}. ${this.jobs.some((j) => j.kind === 'passenger') ? 'The passengers were thrilled. (They were not.)' : 'Stars were excellent.'}`);
-    return sleep;
+    this.addLog(`Camped overnight ${where}. ${this.jobs.some((j) => j.kind === 'passenger') ? 'The passengers were thrilled. (They were not.)' : `${this.dogName} hogged the sleeping bag.`}`);
   }
 
   // --- Saving -------------------------------------------------------------
@@ -260,7 +265,7 @@ export class Career {
     const data = {
       money: this.money, kits: this.kits, day: this.day, hour: this.hour,
       lastStrip: this.lastStrip, jobs: this.jobs, stats: this.stats, log: this.log,
-      nextId: this.nextId, plane: { fuel: fm.fuel, health: fm.health },
+      nextId: this.nextId, dogName: this.dogName, plane: { fuel: fm.fuel, health: fm.health },
     };
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -280,6 +285,7 @@ export class Career {
     Object.assign(this, {
       money: data.money, kits: data.kits, day: data.day, hour: data.hour, lastStrip: data.lastStrip,
       jobs: data.jobs ?? [], stats: data.stats ?? this.stats, log: data.log ?? [], nextId: data.nextId ?? 1,
+      dogName: data.dogName ?? 'Rivet',
     });
     if (!this.byId[this.lastStrip]) this.lastStrip = 'home';
     fm.fuel = data.plane.fuel;

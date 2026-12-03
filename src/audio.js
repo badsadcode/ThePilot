@@ -109,6 +109,32 @@ export class Audio {
     this.rumbleGain.gain.setTargetAtTime(roll, t, 0.05);
   }
 
+  /** Woof. `count` barks in a row. */
+  bark(count = 1) {
+    if (!this.ctx) return;
+    const ctx = this.ctx;
+    for (let i = 0; i < count; i++) {
+      const t = ctx.currentTime + i * 0.28 + Math.random() * 0.05;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(520 + Math.random() * 60, t);
+      osc.frequency.exponentialRampToValueAtTime(260, t + 0.13);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 900;
+      bp.Q.value = 1.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.master);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    }
+  }
+
   /** A thump for touchdowns and strikes. strength 0..1 */
   thump(strength) {
     if (!this.ctx) return;

@@ -31,6 +31,19 @@ and keep the thing held together with money you mostly don't have.
 | M | Big map |
 | Esc / P | Pause, options, tow back to the last strip |
 
+### Your co-pilot
+
+The plane came with a dog. Nobody can explain this. His name is **Rivet** (rename him in the pause menu).
+
+- Rides in the right seat. Howls at butter landings, flinches at hard ones.
+- Hops out when you park and sniffs around while you sort out cargo.
+- Open the throttle and he runs back and jumps in. **The plane does not leave without him.**
+- Sleeps by the campfire when you camp.
+- Weighs 25 kg, contributes nothing. Employee of the Month, every day.
+
+He's a husky from [BadZoo](https://github.com/badsadcode/BadZoo) (`assets/dog.glb`, the recipe
+is next to it), rigged and animated, 1240 triangles of good boy.
+
 ### Things worth knowing
 
 - **Flight assist** (on by default) auto-trims, levels the wings when you let go,
@@ -78,6 +91,8 @@ Studio motto #001: *Code shall remain understandable to whichever AI inherits th
 | `src/terrain.js` | Heightfield (same triangles for physics and rendering) |
 | `src/world.js` | Terrain mesh, water, forest, strips, cabins, windsocks |
 | `src/planeModel.js` | The plane's looks, built from primitives |
+| `src/dog.js` | The co-pilot: seat, roaming, reactions, campfire naps |
+| `src/campfire.js` | Campfire and tent for overnight stops |
 | `src/career.js` | Money, jobs, passengers, fuel, repairs, camping, saving |
 | `src/hud.js` | Instruments, status bars, minimap |
 | `src/sky.js` | Day/night, sun/moon, stars, fog |

@@ -100,16 +100,17 @@ export class Hud {
     e.money.textContent = `$${Math.round(c.money).toLocaleString()}`;
     e.money.style.color = c.money < 0 ? 'var(--bad)' : '';
 
-    const jobsKey = c.jobs.map((j) => j.id).join(',') + Math.floor(c.totalHours * 4);
+    const jobsKey = c.jobs.map((j) => j.id).join(',') + Math.floor(c.totalHours * 4) + c.dogName;
     if (jobsKey !== this._jobsKey) {
       this._jobsKey = jobsKey;
-      e.jobsList.innerHTML = c.jobs.length
+      const dogLine = `<div class="job"><div>🐕 ${c.dogName}</div><div class="meta">co-pilot · 25 kg · contributes nothing</div></div>`;
+      e.jobsList.innerHTML = dogLine + (c.jobs.length
         ? c.jobs.map((j) => {
           const left = j.deadline ? j.deadline - c.totalHours : null;
           const due = left === null ? '' : left > 0 ? ` · ${Math.floor(left)}h${String(Math.floor((left % 1) * 60)).padStart(2, '0')} left` : ' · LATE';
           return `<div class="job"><div>${j.kind === 'passenger' ? '🧍 ' : '📦 '}${j.title}</div><div class="meta">→ ${c.byId[j.to].name} · ${j.weight} kg · $${j.pay}${due}</div></div>`;
         }).join('')
-        : '<div class="muted">No jobs aboard. Stop at a strip and press J.</div>';
+        : '<div class="muted">No jobs aboard. Stop at a strip and press J.</div>');
     }
 
     // Warnings.
